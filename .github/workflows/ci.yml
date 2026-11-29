@@ -1,0 +1,22 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      XBOOT_REPO_URL: https://github.com/bennyborn/xbox-boot-re
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgles2 libgl1-mesa-dri libegl-mesa0 binutils curl
+      - name: Python packages
+        run: pip install -r requirements.txt
+      - name: Upstream core
+        run: git clone --depth 1 "$XBOOT_REPO_URL" "$RUNNER_TEMP/xbox-boot-re" && echo "XBOOT_REPO=$RUNNER_TEMP/xbox-boot-re" >> "$GITHUB_ENV"
+      - run: make headers
+      - run: make lint
+      - run: make android
+      - run: make test
+        env:
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: "1"

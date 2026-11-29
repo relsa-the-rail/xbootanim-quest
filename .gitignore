@@ -1,0 +1,18 @@
+# build output and anything derived from data we must not publish
+out/
+third_party/
+*.pak
+*.zip
+*.so
+*.wav
+*.raw
+*.ppm
+# never commit these
+*.glb
+vr_bootanimation*
+*libstrataclient*
+rom/
+*.bios
+__pycache__/
+*.pyc
+.DS_Store

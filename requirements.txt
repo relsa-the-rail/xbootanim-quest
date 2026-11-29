@@ -1,0 +1,5 @@
+# build and test tools (versions the project was built and tested with)
+ziglang==0.17.1
+pyelftools==0.33
+numpy
+Pillow
