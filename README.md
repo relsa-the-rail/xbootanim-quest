@@ -41,7 +41,10 @@ tools/build_all.sh                  # pulls the stock binary over adb, builds ev
 # -> out/xbox_boot_patched.zip : install it as a module on YOUR headset and reboot
 ```
 
-Step by step, including a desktop preview without a headset: [docs/BUILDING.md](docs/BUILDING.md).
+Step by step: [docs/BUILDING.md](docs/BUILDING.md).
+
+**No headset?** Preview it on a desktop, with sound, in any x86_64 EGL/GLES application (X11 or Wayland), in headset
+layout, as one picture, or as red/cyan 3D: `tools/preview.sh --mono -- ./your_app` ([docs/PREVIEW.md](docs/PREVIEW.md)).
 Installing, verifying and **uninstalling**: [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Settings
@@ -55,9 +58,9 @@ See [docs/SETTINGS.md](docs/SETTINGS.md). When something looks wrong: [docs/TROU
 ```
 src/        libxboot: renderer (xbr.c), sound (xaudio.c), the EGL hook (shim_main.c)
 scripts/    cross-build for Android (zig, no NDK), desktop build
-tools/      build_all.sh, make_module.py, patch_needed.py, check_release.sh, avc2rule.py, fetch_headers.sh
+tools/      build_all.sh, preview.sh, make_module.py, patch_needed.py, check_release.sh, avc2rule.py, fetch_headers.sh
 test/       automated tests (make test) and the programs they use
-docs/       building, installing, settings, troubleshooting, architecture
+docs/       building, installing, desktop preview, settings, troubleshooting, architecture
 ```
 
 `make help` lists the targets. `make test` needs no headset: software GL is enough.

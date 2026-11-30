@@ -35,9 +35,11 @@ symbol makes the dynamic linker refuse to start the whole boot animation (this h
 
 ## Desktop preview and tests
 
+To look at and listen to the intro on a desktop, see [PREVIEW.md](PREVIEW.md) (`tools/preview.sh`).
+
 ```sh
 make x86 tools        # out/libxboot_x86.so, out/host_xbr, out/fake_app, out/audio_ref
-make test             # 31 checks: frames, stereo geometry, preload path, bit-exact sound and its sync modes, restart, ELF patcher
+make test             # 39 checks: frames, stereo geometry, preload path, bit-exact sound and its sync modes, restart, ELF patcher
 make lint             # -Wall -Wextra -Wshadow, must stay clean
 ```
 

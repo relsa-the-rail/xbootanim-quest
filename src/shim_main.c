@@ -20,6 +20,9 @@
  *                            until it is, then the intro starts from the beginning with its sound; 2 = restart: the intro
  *                            starts at once and restarts in sync when the sound is ready; 0 = late: the sound joins mid-way
  *   debug.xboot.audio_wait_ms 10000  longest wait in mode 1 before the intro starts without sound
+ *   debug.xboot.preview 0       for looking at it on an ordinary screen: 0 = the headset layout (one picture per eye half),
+ *                            1 = one centred picture, 2 = red/cyan anaglyph (brightness: shows depth even in this
+ *                            nearly green scene), 3 = red/cyan anaglyph in colour
  *   debug.xboot.wait_screen 0   what to show while waiting for the audio: 0 = black, 1 = the stock animation
  *   debug.xboot.finish_ms 9800  keep the stock loop (and so the process) alive until the intro, sound included, has played
  *                            this long, even if the system says the boot is over; 0 = let the stock loop exit when it wants
@@ -68,6 +71,15 @@ static int __system_property_get(const char *name, char *value)
 
 #define PACK_PATH "/system_ext/etc/bootanim/xboot.pak"
 
+/* On a desktop there is no boot to wait for and the window must stay closable: no waiting, no hold. */
+#ifdef __ANDROID__
+#define DEF_ASYNC 1.0f
+#define DEF_FINISH 9800.0f
+#else
+#define DEF_ASYNC 0.0f
+#define DEF_FINISH 0.0f
+#endif
+
 static EGLBoolean (*real_swap)(EGLDisplay, EGLSurface);
 static EGLContext our_ctx;
 static int mode;                    /* 0 not started, 1 running, 2 disabled */
@@ -79,7 +91,7 @@ static pthread_t render_thread; static volatile int have_render_thread;
 static PFNEGLCREATESYNCKHRPROC p_create_sync; static PFNEGLWAITSYNCKHRPROC p_wait_sync; static PFNEGLDESTROYSYNCKHRPROC p_destroy_sync;
 static uint64_t fps_frames, fps_t0_ms;
 static EGLSyncKHR pending_fence = EGL_NO_SYNC_KHR;
-static int k_keep, k_perf, k_sync = 1, k_skip, k_audio = 1, k_volume = 100, k_aoffset, k_async = 1, k_await = 10000, k_waitscreen, k_finish = 9800;
+static int k_keep, k_perf, k_sync = 1, k_skip, k_audio = 1, k_volume = 100, k_aoffset, k_async = 1, k_await = 10000, k_waitscreen, k_finish = 9800, k_preview;
 static int in_hold;
 static volatile int g_waiting;                 /* mode 1: waiting for the audio device, the stock animation is shown */
 static int audio_up, restart_pending; static uint64_t wait_deadline_ms, wait_since_ms;
@@ -146,10 +158,11 @@ static int start(EGLDisplay d, EGLSurface s)
     k_audio = (int)prop_f("debug.xboot.audio", 1.0f, 0);
     k_volume = (int)prop_f("debug.xboot.volume", 100.0f, 0);
     k_aoffset = (int)prop_f("debug.xboot.audio_offset", 0.0f, 0);
-    k_async = (int)prop_f("debug.xboot.audio_sync", 1.0f, 0);
+    k_async = (int)prop_f("debug.xboot.audio_sync", DEF_ASYNC, 0);
     k_await = (int)prop_f("debug.xboot.audio_wait_ms", 10000.0f, 0);
     k_waitscreen = (int)prop_f("debug.xboot.wait_screen", 0.0f, 0);
-    k_finish = (int)prop_f("debug.xboot.finish_ms", 9800.0f, 0);
+    k_finish = (int)prop_f("debug.xboot.finish_ms", DEF_FINISH, 0);
+    k_preview = (int)prop_f("debug.xboot.preview", 0.0f, 0);
     k_sync = (int)prop_f("debug.xboot.sync", 1.0f, 0);
     k_res = prop_f("debug.xboot.res", 1200.0f, 0);
     k_fps = prop_f("debug.xboot.fps", 0.0f, 0);
@@ -219,6 +232,21 @@ static void draw_eyes(int w, int h)
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
 
+    if (k_preview) {                                           /* desktop preview: the whole window is one view */
+        float wa = (float)w / (float)h, hw, hh;
+        if (wa >= 4.0f / 3.0f) { hh = k_fill; hw = k_fill * (4.0f / 3.0f) / wa; } else { hw = k_fill; hh = k_fill * wa * 0.75f; }
+        if (k_preview == 1) xbr_present(0, 0.0f, 0.0f, hw, hh, 0.0f, wa, 0.05f);
+        else {
+            float conv = xbr_eye_shift() * hw;                 /* zero parallax on the blob */
+            xbr_present_gray(k_preview == 2);
+            xbr_present_mask(1, 0, 0); xbr_present(0, -conv, 0.0f, hw, hh, 0.0f, wa, 0.05f);
+            xbr_present_mask(0, 1, 1); xbr_present(1, conv, 0.0f, hw, hh, 0.0f, wa, 0.05f);
+            xbr_present_mask(1, 1, 1); xbr_present_gray(0);
+        }
+        static const GLenum ds0[2] = { GL_DEPTH, GL_STENCIL };
+        glInvalidateFramebuffer(GL_FRAMEBUFFER, 2, ds0);
+        return;
+    }
     int ew = w / 2;
     float asp = (float)ew / (float)h;
     float shift = 0.25f / (0.414214f * k_depth * asp);       /* eye offset 0.25 at the screen's distance */

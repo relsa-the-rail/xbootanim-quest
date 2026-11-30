@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+* Desktop preview: sound through PulseAudio / PipeWire (loaded at run time), `tools/preview.sh`, preview modes
+  (`debug.xboot.preview`: headset layout, one centred picture, red/cyan anaglyph in brightness or colour).
+* Desktop builds default to no audio wait and no loop hold, so a window stays usable.
+* Tests: 39 checks (PulseAudio via a stand-in server, preview modes, launcher, desktop defaults).
+
 ## 1.5.0
 * While waiting for the audio service the screen is black (`debug.xboot.wait_screen`, 1 = the stock animation as before).
 * The intro is no longer cut off: once started, the stock loop is held inside the swap hook until the intro and its sound

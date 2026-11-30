@@ -8,6 +8,8 @@ adb shell su -c 'setprop debug.xboot.stereo 2.0'
 ```
 
 On a desktop build the same name is an environment variable: `debug.xboot.stereo` becomes `XBOOT_STEREO`.
+Two defaults differ there because there is no boot: `audio_sync` is 0 (no waiting) and `finish_ms` is 0 (no hold), so the
+window stays usable. See [PREVIEW.md](PREVIEW.md).
 
 ## Picture
 
@@ -17,6 +19,7 @@ On a desktop build the same name is an environment variable: `debug.xboot.stereo
 | `debug.xboot.depth` | 13 | Apparent distance of the picture's plane (scene units). Larger = farther away, less parallax on the plane itself. |
 | `debug.xboot.fill` | 0.92 | Picture width as a fraction of one eye's width. |
 | `debug.xboot.res` | 1200 | Picture height in pixels (4:3, square pixels): 960, 1080, 1200, 1440 are sensible. 0 = the console's own 1280x480. Cost grows with the area, twice (two eyes). |
+| `debug.xboot.preview` | 0 | For looking at it on an ordinary screen: 0 = the headset layout, 1 = one centred picture, 2 = red/cyan anaglyph (brightness), 3 = red/cyan anaglyph in colour. See [PREVIEW.md](PREVIEW.md). |
 | `debug.xboot.rot` | `ro.minui.rotation_degrees` | Rotation of the picture in degrees, if it comes out sideways. |
 
 ## Frame rate and synchronisation

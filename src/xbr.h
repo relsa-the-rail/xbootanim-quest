@@ -13,6 +13,8 @@ int   xbr_init(const void *pack, size_t pack_size, uint32_t flags);   /* needs a
 void  xbr_render(uint32_t tick_ms);
 void  xbr_restart(void);                                               /* start the intro over from t=0 */                                    /* advance the core, draw into the 1280x480 surface */
 void  xbr_present(int eye, float cx, float cy, float hw, float hh, float rot, float asp, float fade);
+void  xbr_present_mask(int r, int g, int b);      /* colour channels xbr_present writes (red/cyan preview); default all */
+void  xbr_present_gray(int on);                   /* brightness only (anaglyph that works for a nearly one-colour scene) */
 void  xbr_set_stereo(float ratio, float hand);   /* eye baseline / distance to the blob; 0 = mono */
 float xbr_eye_shift(void);                       /* picture half-widths each eye image must move outward-in (convergence) */
 int   xbr_stereo_active(void);                   /* 1 if this frame was rendered per eye */

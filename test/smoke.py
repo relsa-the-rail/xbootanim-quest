@@ -105,7 +105,7 @@ import time
 def timed(secs, **kw):
     t = time.time(); r = run([fake, str(secs)], env=dict(penv, **kw), cwd=tmp); return time.time() - t, r
 for name, extra, corner in (('black (default)', {}, (0, 0, 0)), ('the stock animation with wait_screen 1', {'XBOOT_WAIT_SCREEN': '1'}, (255, 0, 255))):
-    timed(2, XBOOT_AUDIO_DELAY_MS='4000', XBOOT_AUDIO_WAV=os.path.join(tmp, 'wait.wav'), **extra)
+    timed(2, XBOOT_AUDIO_DELAY_MS='4000', XBOOT_AUDIO_SYNC='1', XBOOT_AUDIO_WAV=os.path.join(tmp, 'wait.wav'), **extra)
     p = os.path.join(tmp, 'fake_out.ppm'); im = np.asarray(Image.open(p).convert('RGB')) if os.path.exists(p) else None
     check(f'screen while waiting: {name}', im is not None and tuple(im[5, 5]) == corner, str(None if im is None else im[5, 5]))
 lived, r = timed(1, XBOOT_FINISH_MS='4000', XBOOT_AUDIO_WAV=os.path.join(tmp, 'hold.wav'))
@@ -114,6 +114,37 @@ check("the stock loop is held until the intro has played (it wanted to leave aft
 check('...and the sound plays on through the hold, exact', len(d) / 2 / 48000 > 3.5 and np.array_equal(d[:min(len(d), len(ref))], ref[:min(len(d), len(ref))]))
 lived0, _ = timed(1, XBOOT_FINISH_MS='0', XBOOT_AUDIO_WAV=os.path.join(tmp, 'nohold.wav'))
 check('finish_ms=0 lets the stock loop leave when it wants', lived0 < 2.5, f'{lived0:.1f} s')
+
+print('desktop defaults: nothing waits, nothing holds (the window must stay usable)')
+lived_d, r = timed(1, XBOOT_AUDIO_DELAY_MS='3000', XBOOT_AUDIO_WAV=os.path.join(tmp, 'dd.wav'))
+check('the app can leave when it wants and nothing waits for the audio', lived_d < 2.5 and 'holding the boot animation' not in r.stderr and 'waiting for the audio' not in r.stderr, f'{lived_d:.1f} s')
+
+print('desktop sound through PulseAudio (a stand-in server that fails its first two opens)')
+fp = os.path.join(OUT, 'fakepulse'); pr = os.path.join(tmp, 'pulse.raw')
+penv2 = {k: v for k, v in penv.items() if k != 'XBOOT_AUDIO_WAV'}
+penv2.update(LD_LIBRARY_PATH=fp + ':' + os.environ.get('LD_LIBRARY_PATH', ''), FAKE_PULSE_OUT=pr, FAKE_PULSE_FAIL_FIRST='2')
+r = run([fake, '3'], env=penv2, cwd=tmp)
+spec = open(pr + '.spec').read().split() if os.path.exists(pr + '.spec') else []
+check('asks for S16LE, 48 kHz, stereo and a 50 ms buffer', spec == ['3', '48000', '2', '9600'], str(spec))
+check('retries until the server is up', 'retrying' in r.stderr)
+dp = np.frombuffer(open(pr, 'rb').read(), '<i2') if os.path.exists(pr) else np.zeros(0, '<i2')
+st = next((x for x in range(0, int(2.5 * 48000)) if len(dp) > 4000 and np.array_equal(ref[x * 2:x * 2 + 4000], dp[:4000])), None)
+kk = min(len(dp), len(ref) - (st or 0) * 2)
+check('what it plays is the core output, exact', st is not None and np.array_equal(dp[:kk], ref[st * 2:st * 2 + kk]), f'{len(dp) / 2 / 48000:.2f} s, start {st}')
+
+print('preview modes and the launcher')
+def shot(**kw):
+    run([fake, '4'], env=dict(penv, XBOOT_AUDIO='0', **kw), cwd=tmp)
+    return np.asarray(Image.open(os.path.join(tmp, 'fake_out.ppm')).convert('RGB')).astype(int)
+sbs, mono, ana = shot(), shot(XBOOT_PREVIEW='1'), shot(XBOOT_PREVIEW='2')
+H, W = sbs.shape[:2]
+check('headset layout: the seam between the two eyes is empty', sbs[:, W // 2 - 4:W // 2 + 4].max() < 12)
+check('mono: one picture in the middle, empty edges', mono[H // 2 - 100:H // 2 + 100, W // 2 - 100:W // 2 + 100].mean() > 8 and mono[:, :40].max() < 5)
+check('anaglyph: red from the left eye, cyan (G == B) from the right', np.array_equal(ana[..., 1], ana[..., 2]) and not np.array_equal(ana[..., 0], ana[..., 1]))
+pv = subprocess.run(['sh', os.path.join(ROOT, 'tools', 'preview.sh'), '--mono', '--res', '240', '--no-audio', '--', os.path.relpath(fake, tmp), '2'],
+                    capture_output=True, text=True, env=env, cwd=tmp)
+im = np.asarray(Image.open(os.path.join(tmp, 'fake_out.ppm')).convert('RGB')).astype(int) if os.path.exists(os.path.join(tmp, 'fake_out.ppm')) else None
+check('tools/preview.sh runs a command from its own directory with the intro in place', pv.returncode == 0 and im is not None and tuple(im[5, 5]) == (0, 0, 0), pv.stderr[-200:])
 
 print('restart equals a fresh run')
 A_, B_ = os.path.join(tmp, 'fresh'), os.path.join(tmp, 'restarted'); os.makedirs(A_); os.makedirs(B_)

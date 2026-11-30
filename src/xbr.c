@@ -244,7 +244,7 @@ SH_VER
 static const char *FS_PRESENT =
 SH_VER
 "uniform sampler2D screen;\n"
-"uniform float fade;\nuniform float legacy;\n"
+"uniform float fade;\nuniform float legacy;\nuniform float gray;\n"
 "in vec2 uv;\n"
 "layout(location=0) out vec4 oc;\n"
 "vec4 pix(ivec2 q){q=clamp(q,ivec2(0),ivec2(639,479));return 0.5*(texelFetch(screen,ivec2(q.x*2,q.y),0)+texelFetch(screen,ivec2(q.x*2+1,q.y),0));}\n"
@@ -256,7 +256,8 @@ SH_VER
 "  } else c=texture(screen,uv);\n"
 "  vec2 e=min(uv,1.0-uv)/vec2(fade);\n"
 "  vec2 s=clamp(e,0.0,1.0); s=s*s*(3.0-2.0*s);\n"
-"  oc=vec4(c.rgb*(s.x*s.y),1.0);\n"
+"  vec3 rgb=(gray>0.5)?vec3(dot(c.rgb,vec3(0.299,0.587,0.114))):c.rgb;\n"
+"  oc=vec4(rgb*(s.x*s.y),1.0);\n"
 "}\n";
 
 /* --------------------------------------------------------------- GL utils */
@@ -306,7 +307,7 @@ typedef struct { uint16_t color, zeta; GLuint fbo; } Fbo;
 static xb_state *S;
 static void *pack_copy; static size_t pack_bytes;
 static Prog progs[K_COUNT];
-static Prog present_prog; static GLint pr_box, pr_rot, pr_asp, pr_fade, pr_screen, pr_legacy;
+static Prog present_prog; static GLint pr_box, pr_rot, pr_asp, pr_fade, pr_screen, pr_legacy, pr_gray;
 static Mesh chamber[XB_CHAMBER_GROUPS][2], blob_m, drop_m, logo_m[XB_LOGO_MESHES], veil_m, quad_m, inline_m;
 static GLuint deformed_vbo, ibo, vao, smp_clamped, smp_repeated, smp_nearest, empty_vao;
 #define SURF_SCREEN_R (XB_SURFACES)
@@ -607,7 +608,7 @@ int xbr_init(const void *pack, size_t pack_size, uint32_t flags)
     glGetProgramiv(present_prog.id, GL_LINK_STATUS, &ok); if (!ok) { glGetProgramInfoLog(present_prog.id, 512, 0, lg); LOG("present link: %s", lg); return -62; }
     pr_box = glGetUniformLocation(present_prog.id, "box"); pr_rot = glGetUniformLocation(present_prog.id, "rot");
     pr_asp = glGetUniformLocation(present_prog.id, "asp"); pr_fade = glGetUniformLocation(present_prog.id, "fade");
-    pr_screen = glGetUniformLocation(present_prog.id, "screen"); pr_legacy = glGetUniformLocation(present_prog.id, "legacy");
+    pr_screen = glGetUniformLocation(present_prog.id, "screen"); pr_legacy = glGetUniformLocation(present_prog.id, "legacy"); pr_gray = glGetUniformLocation(present_prog.id, "gray");
 
     /* logo textures start black (renderer.js clearLogo) */
     for (int pass = 0; pass < 2; pass++) {
@@ -931,11 +932,15 @@ float xbr_time(void) { return xb_time(S); }
 
 /* Draws the picture into a viewport of the currently bound framebuffer.
  * cx, cy, hw, hh: NDC box (centre and half size), rot: radians, asp: viewport w/h in pixels. */
+static int pm_r = 1, pm_g = 1, pm_b = 1, pm_gray;
+void xbr_present_mask(int r, int g, int b) { pm_r = r; pm_g = g; pm_b = b; }
+void xbr_present_gray(int on) { pm_gray = on; }
+
 void xbr_present(int eye, float cx, float cy, float hw, float hh, float rot, float asp, float fade)
 {
     glBindVertexArray(empty_vao);
     glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glDisable(GL_POLYGON_OFFSET_FILL);
-    glColorMask(1, 1, 1, 1);
+    glColorMask(pm_r, pm_g, pm_b, 1);
     glUseProgram(present_prog.id);
     glUniform4f(pr_box, cx, cy, hw, hh);
     glUniform2f(pr_rot, __builtin_sinf(rot), __builtin_cosf(rot));
@@ -945,6 +950,7 @@ void xbr_present(int eye, float cx, float cy, float hw, float hh, float rot, flo
     glBindSampler(0, scr_legacy ? smp_nearest : smp_clamped);
     glUniform1i(pr_screen, 0);
     glUniform1f(pr_legacy, scr_legacy ? 1.0f : 0.0f);
+    glUniform1f(pr_gray, pm_gray ? 1.0f : 0.0f);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 

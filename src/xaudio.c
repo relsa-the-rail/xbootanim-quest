@@ -151,7 +151,9 @@ static void *thread_main(void *unused)
 }
 
 #else
-/* ---- desktop: write the sound to a WAV file at real-time pace (tests) -------------------------------------- */
+/* ---- desktop --------------------------------------------------------------------------------------------------
+ * XBOOT_AUDIO_WAV=file.wav records the sound (tests); otherwise PulseAudio's simple API is used (loaded at run time;
+ * PipeWire serves it through its pulse server, so this plays on a stock Linux desktop). */
 static void wav_header(FILE *f, uint32_t data_bytes)
 {
     uint32_t v; uint16_t w;
@@ -161,16 +163,41 @@ static void wav_header(FILE *f, uint32_t data_bytes)
     fwrite("data", 1, 4, f); fwrite(&data_bytes, 4, 1, f);
 }
 
+typedef struct pa_simple pa_simple;
+typedef struct { int format; uint32_t rate; uint8_t channels; } pa_sample_spec;
+typedef struct { uint32_t maxlength, tlength, prebuf, minreq, fragsize; } pa_buffer_attr;
+static pa_simple *(*pa_new)(const char *, const char *, int, const char *, const char *, const pa_sample_spec *, const void *, const pa_buffer_attr *, int *);
+static int (*pa_write)(pa_simple *, const void *, size_t, int *);
+static void (*pa_close)(pa_simple *);
+#define PULSE_BUFFER_MS 50          /* the device buffer: the sound is started this much early to hit the picture */
+
 static void *thread_main(void *unused)
 {
     (void)unused;
     const char *path = getenv("XBOOT_AUDIO_WAV");
-    if (!path) { LOG("audio: desktop build, set XBOOT_AUDIO_WAV=file.wav to record the sound"); return 0; }
-    FILE *f = fopen(path, "wb");
-    if (!f) { LOG("audio: cannot write %s", path); return 0; }
-    wav_header(f, 0);
     const char *late = getenv("XBOOT_AUDIO_DELAY_MS");     /* test: the audio service comes up late, like at boot */
-    if (late) sleep_ms(atoi(late));
+    FILE *f = 0; pa_simple *pa = 0;
+    if (path) {
+        f = fopen(path, "wb");
+        if (!f) { LOG("audio: cannot write %s", path); return 0; }
+        wav_header(f, 0);
+    } else {
+        void *h = dlopen("libpulse-simple.so.0", 2 /* RTLD_NOW */);
+        if (h) { *(void **)&pa_new = dlsym(h, "pa_simple_new"); *(void **)&pa_write = dlsym(h, "pa_simple_write"); *(void **)&pa_close = dlsym(h, "pa_simple_free"); }
+        if (!h || !pa_new || !pa_write) { LOG("audio: no sound output (install libpulse / pipewire-pulse), or set XBOOT_AUDIO_WAV=file.wav"); return 0; }
+        pa_sample_spec ss = { 3 /* S16LE */, XB_AUDIO_RATE, 2 };
+        pa_buffer_attr ba = { (uint32_t)-1, XB_AUDIO_RATE * 4 / 1000 * PULSE_BUFFER_MS, (uint32_t)-1, (uint32_t)-1, (uint32_t)-1 };
+        for (int tries = 0; !pa; tries++) {                 /* the sound server may not be up yet */
+            if (late && tries == 0) sleep_ms(atoi(late));
+            int err = 0; pa = pa_new(0, "xbox-boot-quest", 1 /* PLAYBACK */, 0, "intro", &ss, 0, &ba, &err);
+            if (pa) break;
+            if (tries == 0) LOG("audio: cannot open the sound server (error %d), retrying", err);
+            if (tries > 100) { LOG("audio: giving up"); return 0; }
+            sleep_ms(100);
+        }
+        A.offset_ms += PULSE_BUFFER_MS;
+    }
+    if (f && late) sleep_ms(atoi(late));
     A.opened = 1;
     for (int i = 0; !A.go && i < 24000; i++) sleep_ms(5);   /* the gate */
     catch_up();
@@ -178,13 +205,19 @@ static void *thread_main(void *unused)
     static int16_t buf[480 * 2];
     uint64_t bytes = 0, last_hdr = 0;
     for (;;) {
-        int64_t t = (int64_t)A.clock() + A.offset_ms; if (t < 0) t = 0;
-        int64_t left = t * (XB_AUDIO_RATE / 1000u) - (int64_t)A.frames_done;
-        if (left < 480) { sleep_ms(2); continue; }
-        render(buf, 480);                                  /* unlike the device: kept, from sample 0 on */
+        if (f) {                                            /* file: paced by the clock */
+            int64_t t = (int64_t)A.clock() + A.offset_ms; if (t < 0) t = 0;
+            if (t * (XB_AUDIO_RATE / 1000u) - (int64_t)A.frames_done < 480) { sleep_ms(2); continue; }
+        }
+        render(buf, 480);
         A.frames_done += 480; A.running = 1;
-        fwrite(buf, 4, 480, f); bytes += 480 * 4;
-        if (bytes - last_hdr >= XB_AUDIO_RATE * 4) { long p = ftell(f); wav_header(f, (uint32_t)bytes); fseek(f, p, SEEK_SET); fflush(f); last_hdr = bytes; }
+        if (f) {
+            fwrite(buf, 4, 480, f); bytes += 480 * 4;
+            if (bytes - last_hdr >= XB_AUDIO_RATE * 4) { long p = ftell(f); wav_header(f, (uint32_t)bytes); fseek(f, p, SEEK_SET); fflush(f); last_hdr = bytes; }
+        } else {                                            /* sound server: the blocking write paces the loop */
+            int err = 0;
+            if (pa_write(pa, buf, sizeof buf, &err) < 0) { LOG("audio: write failed (%d)", err); if (pa_close) pa_close(pa); return 0; }
+        }
     }
 }
 #endif
