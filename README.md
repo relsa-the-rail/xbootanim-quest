@@ -17,8 +17,8 @@ the original shaders ported to OpenGL ES 3.
 
 | Part | State |
 |---|---|
-| Video: live 3D, per-eye stereo, up to 1440 rows, uncapped frame rate | works on a rooted Quest 2 (TODO(publisher): HorizonOS version it was tested on) |
-| Sound | the synthesis, its timing and the boot-time sync modes are verified bit-exact by the test suite; the AAudio output path is implemented and awaiting confirmation on a headset (TODO(publisher): update after testing) |
+| Video: live 3D, per-eye stereo, up to 1440 rows, uncapped frame rate | works on a rooted Quest 2 52242990024200150 HorizonOS version it was tested on) |
+| Sound | the synthesis, its timing and the boot-time sync modes are verified bit-exact by the test suite; the AAudio output path is implemented and awaiting confirmation on a headset 52242990024200150 update after testing) |
 | Other headsets, other firmware | untested. The patch is tied to one exact binary (checked by hash) |
 
 ## How it works, in short

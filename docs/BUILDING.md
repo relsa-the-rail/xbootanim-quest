@@ -9,7 +9,7 @@ compiler and small stub libraries stand in for the Android system libraries at l
 |---|---|
 | Python 3.9+ | `pip install -r requirements.txt` (Zig, pyelftools, and NumPy/Pillow for the tests) |
 | `curl`, `readelf` (binutils), `make` | `readelf` only inspects ELF files; any host works |
-| **xbox-boot-re** checkout | TODO(publisher): URL. Set `XBOOT_REPO` to it. It supplies the core and the data pack tool. |
+| **xbox-boot-re** checkout https://github.com/bennyborn/xbox-boot-re. Set `XBOOT_REPO` to it. It supplies the core and the data pack tool. |
 | For the module: the original `vr_bootanimation` from your headset | `adb pull /system_ext/bin/vr_bootanimation` (must be the unmodified one) |
 | For tests / preview: Mesa (software GL is fine) | `libegl1 libgles2 libgl1-mesa-dri` on Debian/Ubuntu |
 
