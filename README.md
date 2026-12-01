@@ -1,5 +1,8 @@
 # xbootanim-quest
 
+[xbootanim-showcase.webm](https://github.com/user-attachments/assets/e1f228b3-9f03-4f43-85ee-babd49868c73)
+
+
 Replaces the boot animation of a **rooted Meta Quest 2** with the original Xbox start-up intro, rendered live in
 **stereoscopic 3D** at the headset's resolution, with the original **sound**.
 
